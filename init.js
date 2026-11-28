@@ -137,7 +137,8 @@ function showDialog(processName) {
   dialog.show();
 }
 
-// Only show() delivers clicks in HS2 1.0.0-beta.4, and it has no buttons and
+// Workaround for https://github.com/Hammerspoon/Hammerspoon2/issues/515:
+// only show() delivers clicks in HS2 1.0.0-beta.4, and it has no buttons and
 // returns nothing to withdraw, so a click can arrive long after the fact.
 /**
  * @param {string} processName
