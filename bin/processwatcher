@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# CLI for ProcessWatcher.spoon2, built on Hammerspoon 2's `hs2` IPC tool.
+set -euo pipefail
+
+usage() {
+	cat <<'USAGE'
+Usage: processwatcher <command> [args]
+
+Commands:
+  status              List flagged processes plus current top CPU/memory processes
+  kill <name|pid>     Terminate a process by name or PID
+  config              Print current thresholds/sustain/interval/allowlist/overrides
+  reload              Re-read config.json from disk and restart monitoring if running
+USAGE
+}
+
+# Escapes a value as a JavaScript string literal on one line, since hs2 reads
+# one statement per line.
+js_quote() {
+	local s=$1
+	s=${s//\\/\\\\}
+	s=${s//\"/\\\"}
+	s=${s//$'\n'/\\n}
+	s=${s//$'\r'/\\r}
+	printf '"%s"' "$s"
+}
+
+run() {
+	if ! command -v hs2 >/dev/null 2>&1; then
+		echo "error: the 'hs2' CLI is not installed. In the Hammerspoon 2 console run: hs.ipc.installBinary()" >&2
+		exit 1
+	fi
+	printf '%s\n' "$1" | hs2 --no-prompt
+}
+
+spoon=hs.spoons.ProcessWatcher
+case "${1:-}" in
+status)
+	run "$spoon.status()"
+	;;
+kill)
+	if [ "${2:-}" = "" ]; then
+		echo "usage: processwatcher kill <name|pid>" >&2
+		exit 1
+	fi
+	run "$spoon.kill($(js_quote "$2")) ? \"terminating\" : \"not found\""
+	;;
+config)
+	run "$spoon.configSummary()"
+	;;
+reload)
+	run "\"reloaded: \" + $spoon.reloadConfig().configSummary()"
+	;;
+*)
+	usage
+	exit 1
+	;;
+esac

@@ -1,0 +1,13 @@
+{
+  "name": "processwatcher.spoon2",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "hs2-mock": "file:/Users/hugoh/Code/hugoh/hs2-mock-workspaces/ProcessWatcher",
+    "hs2-tools": "github:hugoh/hs2-tools#v0.1.0",
+    "typescript": "7.0.2"
+  }
+}

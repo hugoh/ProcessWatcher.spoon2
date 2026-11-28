@@ -1,0 +1,7 @@
+{
+  "name": "ProcessWatcher",
+  "author": "Hugo Haas",
+  "version": "0.0.0",
+  "description": "Alerts on processes that hog CPU or memory",
+  "minimumHSVersion": "1.0.0-beta.4"
+}
