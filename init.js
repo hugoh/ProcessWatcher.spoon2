@@ -415,7 +415,8 @@ function updateMenu() {
   menubar.setMenu(menu);
   const alerting = names.length > 0;
   menubar.setIcon(alerting ? null : icon);
-  menubar.title = alerting ? "🌡️!" : null;
+  // "" and not null: HS2 shows a null title as the text "null".
+  menubar.title = alerting ? "🌡️!" : "";
 }
 
 // Timers don't fire during sleep, which would leave counters frozen mid-flight.
