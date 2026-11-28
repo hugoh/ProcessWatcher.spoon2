@@ -470,7 +470,7 @@ test("shows a template icon when nothing is flagged", async (t) => {
   const { start, ctl, titles } = setup(t);
   await start({ pid: 1, name: "Finder", cpu: 3 });
   const { item, icon } = ctl.menubarItems[0];
-  assert.equal(item.title, null);
+  assert.equal(item.title, "", "HS2 shows a null title as the text null");
   assert.equal(icon.template, true);
   assert.deepEqual(titles(), [
     "Top CPU",
@@ -499,7 +499,7 @@ test("the menu lists flagged processes with Terminate and Ignore", async (t) => 
   entry.menu[0].fn();
   await ctl.flush();
   assert.deepEqual(signals, ["TERM 1"]);
-  assert.equal(item.title, null);
+  assert.equal(item.title, "", "HS2 shows a null title as the text null");
 });
 
 test("the menu and status() show the same Tracking lines", async (t) => {
