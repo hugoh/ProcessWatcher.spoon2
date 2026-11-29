@@ -96,6 +96,49 @@ test("an invalid config is rejected and changes nothing", async (t) => {
   assert.equal(ctl.menubarItems.length, 1);
 });
 
+for (const [bad, field] of [
+  [{ cpuThreshold: "90" }, "cpuThreshold"],
+  [{ cpuThreshold: 0 }, "cpuThreshold"],
+  [{ memThreshold: "25" }, "memThreshold"],
+  [{ memThreshold: -1 }, "memThreshold"],
+  [{ snoozeHours: "2" }, "snoozeHours"],
+  [{ snoozeHours: 0 }, "snoozeHours"],
+  [{ terminateGraceSeconds: -1 }, "terminateGraceSeconds"],
+  [{ terminateGraceSeconds: "20" }, "terminateGraceSeconds"],
+  [{ topCount: 2.5 }, "topCount"],
+  [{ topCount: -1 }, "topCount"],
+  [{ notify: "false" }, "notify"],
+  [{ allowlist: "Finder" }, "allowlist"],
+  [{ allowlist: [1] }, "allowlist"],
+  [{ overrides: {} }, "overrides"],
+  [{ overrides: ["Teams"] }, "overrides"],
+  [{ overrides: [{ pattern: 5 }] }, "overrides"],
+  [{ overrides: [{ cpuThreshold: "5" }] }, "overrides"],
+  [{ overrides: [{ sustainSeconds: 0 }] }, "overrides"],
+]) {
+  test(`rejects ${JSON.stringify(bad)}`, (t) => {
+    const { spoon } = setup(t);
+    assert.throws(
+      () => spoon.configure(bad),
+      new RegExp(`invalid config.*${field}`),
+    );
+  });
+}
+
+test("rejects the same mistakes in the config file", (t) => {
+  const { spoon } = setup(t, { disk: { snoozeHours: "2" } });
+  assert.throws(() => spoon.loadConfig(), /snoozeHours/);
+});
+
+test("accepts a topCount of 0 and overrides with only some fields", (t) => {
+  const { spoon } = setup(t);
+  spoon.configure({
+    topCount: 0,
+    overrides: [{}, { pattern: "x" }, { memThreshold: 50 }],
+  });
+  assert.match(spoon.configSummary(), /overrides=\[/);
+});
+
 test("accepts wakeGraceSeconds of 0 and fractional values", (t) => {
   const { spoon } = setup(t);
   spoon.configure({
