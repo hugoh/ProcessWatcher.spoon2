@@ -3,6 +3,7 @@
 const configuration = require("./lib/config.js");
 const ps = require("./lib/ps.js");
 const { name } = require("./spoon.json");
+const { createLog } = require("./lib/vendor/hs2-kit.js");
 
 /** @type {Metric[]} */
 const METRICS = ["cpu", "mem"];
@@ -10,9 +11,7 @@ const LABELS = { cpu: "CPU", mem: "Mem" };
 const TOP_TITLES = { cpu: "Top CPU", mem: "Top Memory" };
 const TICK_BAR_WIDTH = 5;
 
-const info = console.info.bind(console, `[${name}]`);
-const warn = console.warn.bind(console, `[${name}]`);
-const error = console.error.bind(console, `[${name}]`);
+const { info, warn, error } = createLog(name);
 
 /** @type {Config | null} */
 let config = null;
