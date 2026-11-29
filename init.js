@@ -3,7 +3,7 @@
 const configuration = require("./lib/config.js");
 const ps = require("./lib/ps.js");
 const { name } = require("./spoon.json");
-const { createLog } = require("./lib/vendor/hs2-kit.js");
+const { createLog, guard } = require("./lib/vendor/hs2-kit.js");
 
 /** @type {Metric[]} */
 const METRICS = ["cpu", "mem"];
@@ -253,13 +253,7 @@ function sample() {
 }
 
 // A repeating hs.timer stops when its callback throws.
-function safeSample() {
-  try {
-    sample();
-  } catch (cause) {
-    error(`Sample failed: ${cause}`);
-  }
-}
+const safeSample = guard(sample, (cause) => error(`Sample failed: ${cause}`));
 
 /**
  * @callback OnSignalled
