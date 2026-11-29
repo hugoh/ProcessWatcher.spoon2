@@ -64,20 +64,20 @@ const ticksFor = (sustainSeconds) =>
 /** @param {string} processName */
 function thresholdsFor(processName) {
   const { cpuThreshold, memThreshold, sustainSeconds, overrides } = settings();
-  const match = overrides.find(({ pattern }) => {
-    if (!pattern) return false;
-    try {
-      return new RegExp(pattern).test(processName);
-    } catch (cause) {
-      warn(`Invalid override pattern "${pattern}": ${cause}`);
-      return false;
-    }
-  });
+  const match = overrides.find(({ matcher }) => matcher?.test(processName));
   return {
     cpu: match?.cpuThreshold ?? cpuThreshold,
     mem: match?.memThreshold ?? memThreshold,
     sustainSeconds: match?.sustainSeconds ?? sustainSeconds,
   };
+}
+
+/**
+ * @param {string} pattern
+ * @param {unknown} cause
+ */
+function warnInvalidPattern(pattern, cause) {
+  warn(`Invalid override pattern "${pattern}": ${cause}`);
 }
 
 /** @param {string} processName */
@@ -472,7 +472,11 @@ const ProcessWatcher = {
    */
   loadConfig() {
     const { configPath } = ProcessWatcher;
-    const resolved = configuration.resolve(configPath, overlay);
+    const resolved = configuration.resolve(
+      configPath,
+      overlay,
+      warnInvalidPattern,
+    );
     config = resolved.config;
     if (resolved.parseFailed)
       warn(`${configPath} is not a JSON object; using defaults`);
@@ -487,7 +491,11 @@ const ProcessWatcher = {
    */
   configure(values) {
     const candidate = configuration.merge(overlay, values);
-    config = configuration.resolve(ProcessWatcher.configPath, candidate).config;
+    config = configuration.resolve(
+      ProcessWatcher.configPath,
+      candidate,
+      warnInvalidPattern,
+    ).config;
     overlay = candidate;
     restartIfRunning();
     return ProcessWatcher;

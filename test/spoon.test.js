@@ -270,6 +270,55 @@ test("an invalid pattern is reported and ignored", async (t) => {
   assert.match(logs.warn[0], /Invalid override pattern/);
 });
 
+const crowd = () =>
+  Array.from({ length: 10 }, (_, i) => ({ pid: i + 1, name: `Proc${i}` }));
+
+test("an invalid pattern is reported once, however many samples and processes", async (t) => {
+  const { start, sample, logs } = setup(t, {
+    config: {
+      ...instant,
+      overrides: [{ pattern: "[", cpuThreshold: 200 }],
+    },
+  });
+  await start(...crowd());
+  await sample(crowd(), 5);
+  const reports = logs.warn.filter((line) =>
+    /Invalid override pattern/.test(line),
+  );
+  assert.equal(reports.length, 1);
+});
+
+test("an invalid pattern is reported when the config is loaded, before any sample", (t) => {
+  const { spoon, logs } = setup(t, {
+    disk: { overrides: [{ pattern: "[" }] },
+  });
+  spoon.loadConfig();
+  assert.match(logs.warn.join("\n"), /Invalid override pattern "\["/);
+});
+
+test("each pattern is compiled once, not per process per sample", async (t) => {
+  const compiled = [];
+  const Real = globalThis.RegExp;
+  globalThis.RegExp = new Proxy(Real, {
+    construct(target, args) {
+      if (args[0] === "Teams") compiled.push(args[0]);
+      return Reflect.construct(target, args);
+    },
+  });
+  t.after(() => {
+    globalThis.RegExp = Real;
+  });
+  const { start, sample } = setup(t, {
+    config: {
+      ...instant,
+      overrides: [{ pattern: "Teams", cpuThreshold: 200 }],
+    },
+  });
+  await start(...crowd());
+  await sample(crowd(), 5);
+  assert.ok(compiled.length <= 2, `compiled ${compiled.length} times`);
+});
+
 test("an override can shorten sustainSeconds, which the notification states", async (t) => {
   const { start, sample, ctl } = setup(t, {
     config: { ...three, overrides: [{ pattern: "Hog", sustainSeconds: 2 }] },
