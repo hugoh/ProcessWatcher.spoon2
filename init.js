@@ -3,6 +3,7 @@
 const configuration = require("./lib/config.js");
 const ps = require("./lib/ps.js");
 const { name } = require("./spoon.json");
+const { createLog, guard } = require("./lib/vendor/hs2-kit.js");
 
 /** @type {Metric[]} */
 const METRICS = ["cpu", "mem"];
@@ -10,9 +11,7 @@ const LABELS = { cpu: "CPU", mem: "Mem" };
 const TOP_TITLES = { cpu: "Top CPU", mem: "Top Memory" };
 const TICK_BAR_WIDTH = 5;
 
-const info = console.info.bind(console, `[${name}]`);
-const warn = console.warn.bind(console, `[${name}]`);
-const error = console.error.bind(console, `[${name}]`);
+const { info, warn, error } = createLog(name);
 
 /** @type {Config | null} */
 let config = null;
@@ -64,20 +63,20 @@ const ticksFor = (sustainSeconds) =>
 /** @param {string} processName */
 function thresholdsFor(processName) {
   const { cpuThreshold, memThreshold, sustainSeconds, overrides } = settings();
-  const match = overrides.find(({ pattern }) => {
-    if (!pattern) return false;
-    try {
-      return new RegExp(pattern).test(processName);
-    } catch (cause) {
-      warn(`Invalid override pattern "${pattern}": ${cause}`);
-      return false;
-    }
-  });
+  const match = overrides.find(({ matcher }) => matcher?.test(processName));
   return {
     cpu: match?.cpuThreshold ?? cpuThreshold,
     mem: match?.memThreshold ?? memThreshold,
     sustainSeconds: match?.sustainSeconds ?? sustainSeconds,
   };
+}
+
+/**
+ * @param {string} pattern
+ * @param {unknown} cause
+ */
+function warnInvalidPattern(pattern, cause) {
+  warn(`Invalid override pattern "${pattern}": ${cause}`);
 }
 
 /** @param {string} processName */
@@ -254,13 +253,7 @@ function sample() {
 }
 
 // A repeating hs.timer stops when its callback throws.
-function safeSample() {
-  try {
-    sample();
-  } catch (cause) {
-    error(`Sample failed: ${cause}`);
-  }
-}
+const safeSample = guard(sample, (cause) => error(`Sample failed: ${cause}`));
 
 /**
  * @callback OnSignalled
@@ -472,7 +465,11 @@ const ProcessWatcher = {
    */
   loadConfig() {
     const { configPath } = ProcessWatcher;
-    const resolved = configuration.resolve(configPath, overlay);
+    const resolved = configuration.resolve(
+      configPath,
+      overlay,
+      warnInvalidPattern,
+    );
     config = resolved.config;
     if (resolved.parseFailed)
       warn(`${configPath} is not a JSON object; using defaults`);
@@ -487,7 +484,11 @@ const ProcessWatcher = {
    */
   configure(values) {
     const candidate = configuration.merge(overlay, values);
-    config = configuration.resolve(ProcessWatcher.configPath, candidate).config;
+    config = configuration.resolve(
+      ProcessWatcher.configPath,
+      candidate,
+      warnInvalidPattern,
+    ).config;
     overlay = candidate;
     restartIfRunning();
     return ProcessWatcher;

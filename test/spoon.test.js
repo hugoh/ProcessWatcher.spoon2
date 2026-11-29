@@ -96,6 +96,49 @@ test("an invalid config is rejected and changes nothing", async (t) => {
   assert.equal(ctl.menubarItems.length, 1);
 });
 
+for (const [bad, field] of [
+  [{ cpuThreshold: "90" }, "cpuThreshold"],
+  [{ cpuThreshold: 0 }, "cpuThreshold"],
+  [{ memThreshold: "25" }, "memThreshold"],
+  [{ memThreshold: -1 }, "memThreshold"],
+  [{ snoozeHours: "2" }, "snoozeHours"],
+  [{ snoozeHours: 0 }, "snoozeHours"],
+  [{ terminateGraceSeconds: -1 }, "terminateGraceSeconds"],
+  [{ terminateGraceSeconds: "20" }, "terminateGraceSeconds"],
+  [{ topCount: 2.5 }, "topCount"],
+  [{ topCount: -1 }, "topCount"],
+  [{ notify: "false" }, "notify"],
+  [{ allowlist: "Finder" }, "allowlist"],
+  [{ allowlist: [1] }, "allowlist"],
+  [{ overrides: {} }, "overrides"],
+  [{ overrides: ["Teams"] }, "overrides"],
+  [{ overrides: [{ pattern: 5 }] }, "overrides"],
+  [{ overrides: [{ cpuThreshold: "5" }] }, "overrides"],
+  [{ overrides: [{ sustainSeconds: 0 }] }, "overrides"],
+]) {
+  test(`rejects ${JSON.stringify(bad)}`, (t) => {
+    const { spoon } = setup(t);
+    assert.throws(
+      () => spoon.configure(bad),
+      new RegExp(`invalid config.*${field}`),
+    );
+  });
+}
+
+test("rejects the same mistakes in the config file", (t) => {
+  const { spoon } = setup(t, { disk: { snoozeHours: "2" } });
+  assert.throws(() => spoon.loadConfig(), /snoozeHours/);
+});
+
+test("accepts a topCount of 0 and overrides with only some fields", (t) => {
+  const { spoon } = setup(t);
+  spoon.configure({
+    topCount: 0,
+    overrides: [{}, { pattern: "x" }, { memThreshold: 50 }],
+  });
+  assert.match(spoon.configSummary(), /overrides=\[/);
+});
+
 test("accepts wakeGraceSeconds of 0 and fractional values", (t) => {
   const { spoon } = setup(t);
   spoon.configure({
@@ -268,6 +311,55 @@ test("an invalid pattern is reported and ignored", async (t) => {
   await start(hog());
   assert.ok(flagged(spoon));
   assert.match(logs.warn[0], /Invalid override pattern/);
+});
+
+const crowd = () =>
+  Array.from({ length: 10 }, (_, i) => ({ pid: i + 1, name: `Proc${i}` }));
+
+test("an invalid pattern is reported once, however many samples and processes", async (t) => {
+  const { start, sample, logs } = setup(t, {
+    config: {
+      ...instant,
+      overrides: [{ pattern: "[", cpuThreshold: 200 }],
+    },
+  });
+  await start(...crowd());
+  await sample(crowd(), 5);
+  const reports = logs.warn.filter((line) =>
+    /Invalid override pattern/.test(line),
+  );
+  assert.equal(reports.length, 1);
+});
+
+test("an invalid pattern is reported when the config is loaded, before any sample", (t) => {
+  const { spoon, logs } = setup(t, {
+    disk: { overrides: [{ pattern: "[" }] },
+  });
+  spoon.loadConfig();
+  assert.match(logs.warn.join("\n"), /Invalid override pattern "\["/);
+});
+
+test("each pattern is compiled once, not per process per sample", async (t) => {
+  const compiled = [];
+  const Real = globalThis.RegExp;
+  globalThis.RegExp = new Proxy(Real, {
+    construct(target, args) {
+      if (args[0] === "Teams") compiled.push(args[0]);
+      return Reflect.construct(target, args);
+    },
+  });
+  t.after(() => {
+    globalThis.RegExp = Real;
+  });
+  const { start, sample } = setup(t, {
+    config: {
+      ...instant,
+      overrides: [{ pattern: "Teams", cpuThreshold: 200 }],
+    },
+  });
+  await start(...crowd());
+  await sample(crowd(), 5);
+  assert.ok(compiled.length <= 2, `compiled ${compiled.length} times`);
 });
 
 test("an override can shorten sustainSeconds, which the notification states", async (t) => {
