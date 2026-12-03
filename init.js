@@ -366,7 +366,7 @@ const top = (metric) =>
 function updateMenu() {
   if (!menubar) return;
   const names = [...flags.keys()].sort();
-  /** @type {Array<Record<string, any>>} */
+  /** @type {HSMenuItem[]} */
   const menu = [];
   const separator = { title: "-" };
   if (names.length > 0) {
