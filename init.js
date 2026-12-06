@@ -518,9 +518,14 @@ const ProcessWatcher = {
     hs.power.on("systemWillSleep", onSleep);
     hs.power.on("systemDidWake", onWake);
     if (notify) {
-      hs.permissions.requestNotifications().then((granted) => {
-        if (!granted) warn("Notification permission is missing");
-      });
+      hs.permissions
+        .requestNotifications()
+        .then((granted) => {
+          if (!granted) warn("Notification permission is missing");
+        })
+        .catch((cause) =>
+          warn(`Notification permission request failed: ${cause}`),
+        );
     }
     timer = hs.timer.doEvery(interval, safeSample);
     safeSample();

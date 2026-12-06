@@ -490,6 +490,16 @@ test("asks for notification permission, warning when denied", async (t) => {
   assert.match(logs.warn[0], /Notification permission/);
 });
 
+test("a failed notification permission request is reported", async (t) => {
+  const { hs, start, logs } = setup(t);
+  hs.permissions.requestNotifications = () =>
+    Promise.reject(new Error("no way"));
+  await start();
+  assert.ok(
+    logs.warn.some((line) => /Notification permission.*no way/.test(line)),
+  );
+});
+
 test("kill() sends SIGTERM to every process of a name", async (t) => {
   const { spoon, start, ctl, signals } = setup(t);
   await start({ pid: 111, name: "Foo" }, { pid: 222, name: "Foo" });
