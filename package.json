@@ -7,8 +7,8 @@
     "typecheck": "tsc"
   },
   "devDependencies": {
+    "@hugoha/hs2-tools": "0.8.0",
     "hs2-mock": "0.7.0",
-    "hs2-tools": "github:hugoh/hs2-tools#v0.4.0",
     "typescript": "7.0.2"
   }
 }
