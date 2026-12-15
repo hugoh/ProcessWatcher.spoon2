@@ -18,29 +18,31 @@ Download `ProcessWatcher.spoon2.zip` from the
 ## Configure
 
 ```js
-hs.spoons.load("ProcessWatcher").start();
+hs.spoons.use("ProcessWatcher", { start: true });
 ```
 
 Settings live in `~/.config/ProcessWatcher/config.json`, which ProcessWatcher reads but never writes. The same
-keys can be passed to `configure()`; those win over the file, and `allowlist` and `overrides` combine both.
+keys can be passed to `configure()`, from `use()`'s `fn` option; those win over the file, and `allowlist` and `overrides`
+combine both. (`config` is not used here: it only assigns properties, and these have to be merged with the file's.)
 
 ```js
-hs.spoons
-  .load("ProcessWatcher")
-  .configure({
-    interval: 30, // seconds between samples
-    cpuThreshold: 90, // percent of one core; may exceed 100
-    memThreshold: 25, // percent of physical RAM
-    sustainSeconds: 600, // time over threshold before alerting
-    snoozeHours: 2, // how long "Ignore" suppresses alerts
-    terminateGraceSeconds: 20, // wait between SIGTERM and SIGKILL
-    wakeGraceSeconds: 60, // no new progress for this long after wake; 0 disables
-    topCount: 5, // processes listed per "Top" section
-    notify: true,
-    allowlist: ["Xcode", "ffmpeg"], // never flagged
-    overrides: [{ pattern: "Teams", cpuThreshold: 200, sustainSeconds: 600 }],
-  })
-  .start();
+hs.spoons.use("ProcessWatcher", {
+  fn: (processWatcher) =>
+    processWatcher.configure({
+      interval: 30, // seconds between samples
+      cpuThreshold: 90, // percent of one core; may exceed 100
+      memThreshold: 25, // percent of physical RAM
+      sustainSeconds: 600, // time over threshold before alerting
+      snoozeHours: 2, // how long "Ignore" suppresses alerts
+      terminateGraceSeconds: 20, // wait between SIGTERM and SIGKILL
+      wakeGraceSeconds: 60, // no new progress for this long after wake; 0 disables
+      topCount: 5, // processes listed per "Top" section
+      notify: true,
+      allowlist: ["Xcode", "ffmpeg"], // never flagged
+      overrides: [{ pattern: "Teams", cpuThreshold: 200, sustainSeconds: 600 }],
+    }),
+  start: true,
+});
 ```
 
 `interval` must be less than `sustainSeconds`. An invalid config throws and leaves the current one in place.

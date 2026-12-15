@@ -17,6 +17,7 @@ description = "Type-check, build the docs and run the tests"
 run = """
 set -eu
 npm ci --silent
+npx --no hs2-spoon lint
 npx --no tsc
 npx --no hs2-spoon docs
 node --test
