@@ -524,7 +524,7 @@ const ProcessWatcher = {
   /**
    * Thresholds for processes whose name matches `pattern`, a JavaScript regular
    * expression; the first match wins, and unset fields fall back to the global ones.
-   * @type {Override[]}
+   * @type {{ pattern?: string, cpuThreshold?: number, memThreshold?: number, sustainSeconds?: number }[]}
    */
   overrides: [],
 
