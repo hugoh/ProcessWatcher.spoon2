@@ -10,7 +10,6 @@ Commands:
   status              List flagged processes plus current top CPU/memory processes
   kill <name|pid>     Terminate a process by name or PID
   config              Print current thresholds/sustain/interval/allowlist/overrides
-  reload              Re-read config.json from disk and restart monitoring if running
 USAGE
 }
 
@@ -47,9 +46,6 @@ kill)
 	;;
 config)
 	run "$spoon.configSummary()"
-	;;
-reload)
-	run "\"reloaded: \" + $spoon.reloadConfig().configSummary()"
 	;;
 *)
 	usage

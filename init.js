@@ -15,8 +15,6 @@ const { info, warn, error } = createLog(name);
 
 /** @type {Config | null} */
 let config = null;
-/** @type {Record<string, any>} what configure() was given */
-let overlay = {};
 
 /** @type {HSTimer | null} */
 let timer = null;
@@ -50,10 +48,20 @@ let generation = 0;
 
 const now = () => hs.timer.secondsSinceEpoch();
 
-/** The loaded config, loading it if need be. */
+/**
+ * The settings as `start()` checked them, or as they are now when not started.
+ * @returns {Config}
+ */
 function settings() {
-  if (!config) ProcessWatcher.loadConfig();
-  return /** @type {Config} */ (config);
+  return config ?? readSettings();
+}
+
+/**
+ * Checks the settings the Spoon holds. Throws if one is invalid.
+ * @returns {Config}
+ */
+function readSettings() {
+  return configuration.resolve(ProcessWatcher, warnInvalidPattern);
 }
 
 /** @param {number} sustainSeconds */
@@ -446,71 +454,87 @@ function onWake() {
   updateMenu();
 }
 
-function restartIfRunning() {
-  if (timer) ProcessWatcher.start();
-}
-
 /**
  * Watches for processes with sustained high CPU or memory use, notifies about
  * them and shows status in the menu bar. Usage is summed by process name.
  * @namespace ProcessWatcher
  */
 const ProcessWatcher = {
-  /** JSON config file. Read, never written. */
-  configPath: `${hs.fs.homeDirectory()}/.config/ProcessWatcher/config.json`,
+  /**
+   * Seconds between samples. Must be less than `sustainSeconds`.
+   * @type {number}
+   */
+  interval: 30,
 
   /**
-   * Loads `configPath`, overlaid with what `configure()` was given. Throws if
-   * the result is invalid, keeping the previous config.
+   * Percent of one core a process must stay over, summed by name, to be flagged.
+   * It may exceed 100.
+   * @type {number}
    */
-  loadConfig() {
-    const { configPath } = ProcessWatcher;
-    const resolved = configuration.resolve(
-      configPath,
-      overlay,
-      warnInvalidPattern,
-    );
-    config = resolved.config;
-    if (resolved.parseFailed)
-      warn(`${configPath} is not a JSON object; using defaults`);
-    info(`Config loaded from ${configPath}`);
-    return ProcessWatcher;
-  },
+  cpuThreshold: 90,
 
   /**
-   * Sets values that win over the file's (lists are combined), and restarts if
-   * running. Throws on an invalid result without applying any of it.
-   * @param {Partial<Config>} values
+   * Percent of physical RAM a process must stay over, summed by name, to be flagged.
+   * @type {number}
    */
-  configure(values) {
-    const candidate = configuration.merge(overlay, values);
-    config = configuration.resolve(
-      ProcessWatcher.configPath,
-      candidate,
-      warnInvalidPattern,
-    ).config;
-    overlay = candidate;
-    restartIfRunning();
-    return ProcessWatcher;
-  },
+  memThreshold: 25,
 
-  /** Rereads `configPath` and restarts if running. */
-  reloadConfig() {
-    ProcessWatcher.loadConfig();
-    restartIfRunning();
-    return ProcessWatcher;
-  },
+  /**
+   * Seconds over a threshold before alerting.
+   * @type {number}
+   */
+  sustainSeconds: 600,
 
-  /** Opens `configPath` in the default app for JSON files. */
-  openConfig() {
-    hs.urlevent.openURL(hs.fs.urlFromPath(ProcessWatcher.configPath));
-    return ProcessWatcher;
-  },
+  /**
+   * Hours that "Ignore" suppresses alerts for a process.
+   * @type {number}
+   */
+  snoozeHours: 2,
 
-  /** Starts sampling and shows the menu bar item. */
+  /**
+   * Seconds between SIGTERM and SIGKILL when terminating a process.
+   * @type {number}
+   */
+  terminateGraceSeconds: 20,
+
+  /**
+   * Seconds after wake with no new progress toward a flag; 0 disables.
+   * @type {number}
+   */
+  wakeGraceSeconds: 60,
+
+  /**
+   * Processes listed in each "Top" section.
+   * @type {number}
+   */
+  topCount: 5,
+
+  /**
+   * Whether to send a notification when a process is flagged.
+   * @type {boolean}
+   */
+  notify: true,
+
+  /**
+   * Process names that are never flagged.
+   * @type {string[]}
+   */
+  allowlist: [],
+
+  /**
+   * Thresholds for processes whose name matches `pattern`, a JavaScript regular
+   * expression; the first match wins, and unset fields fall back to the global ones.
+   * @type {{ pattern?: string, cpuThreshold?: number, memThreshold?: number, sustainSeconds?: number }[]}
+   */
+  overrides: [],
+
+  /** Starts sampling and shows the menu bar item. Throws if a setting is invalid; call it again to apply changes. */
   start() {
-    const { interval, notify } = settings();
+    // Checked first, so invalid settings leave a running Spoon as it is.
+    const next = readSettings();
     ProcessWatcher.stop();
+    config = next;
+    const { interval, notify } = config;
     icon = HSImage.fromSymbol("thermometer.medium");
     if (icon) icon.template = true;
     menubar = hs.menubar.create();
@@ -535,6 +559,7 @@ const ProcessWatcher = {
 
   /** Stops sampling and removes the menu bar item. */
   stop() {
+    config = null;
     abandonSample();
     if (!timer) return ProcessWatcher;
     timer.stop();

@@ -41,16 +41,12 @@ function evaluate(sent, spoon) {
 const spoon = {
   status: () => "STATUS",
   configSummary: () => "SUMMARY",
-  reloadConfig() {
-    return this;
-  },
   kill: (target) => target === 'we"ird\\ name\nx',
 };
 
 for (const [command, expected] of [
   ["status", "STATUS"],
   ["config", "SUMMARY"],
-  ["reload", "reloaded: SUMMARY"],
 ]) {
   test(`${command} pipes one statement to hs2`, (t) => {
     const { status, args, sent } = cli(t, command);
