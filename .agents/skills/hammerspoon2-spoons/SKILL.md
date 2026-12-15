@@ -14,9 +14,9 @@ How Spoons work (`spoon.json`, `init.js`, `hs.spoons.load()` and `use()`, the li
 `defaultHotkeys`) is in the **Spoons guide**. Read it before writing or reviewing code, rather than working from memory
 or from Hammerspoon 1's Lua Spoons, which differ in many ways:
 
-- Spoons guide: https://www.hammerspoon.org/2/main/js/spoons-guide.html
-- Getting started (object lifecycle, `require()`, hotkeys, timers): https://www.hammerspoon.org/2/main/js/getting-started.html
-- API reference: https://www.hammerspoon.org/2/main/js/
+- Spoons guide: <https://www.hammerspoon.org/2/main/js/spoons-guide.html>
+- Getting started (object lifecycle, `require()`, hotkeys, timers): <https://www.hammerspoon.org/2/main/js/getting-started.html>
+- API reference: <https://www.hammerspoon.org/2/main/js/>
 
 The guide is the authority. If anything here seems to disagree with it, follow the guide, and say so.
 
