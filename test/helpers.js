@@ -7,7 +7,7 @@ const START = "Sat Nov 28 10:00:00 2026";
  * A spoon on a mock hs whose tasks are answered from a fake process table.
  * `table` rows are { pid, name, cpu, mem, start }.
  */
-function setup(t, { disk, config } = {}) {
+function setup(t, { config } = {}) {
   const logs = { info: [], warn: [], error: [] };
   for (const level of Object.keys(logs)) {
     t.mock.method(console, level, (...args) =>
@@ -46,13 +46,7 @@ function setup(t, { disk, config } = {}) {
 
   const spoon = loadSpoon(path.join(__dirname, ".."), hs);
   t.after(() => spoon.stop());
-  const writeConfig = (content) =>
-    ctl.files.set(
-      spoon.configPath,
-      typeof content === "string" ? content : JSON.stringify(content),
-    );
-  if (disk !== undefined) writeConfig(disk);
-  if (config) spoon.configure(config);
+  if (config) Object.assign(spoon, config);
 
   const setTable = (rows) => table.splice(0, table.length, ...rows);
   /** Starts the spoon, which samples `rows` straight away. */
@@ -81,7 +75,6 @@ function setup(t, { disk, config } = {}) {
     table,
     answer,
     setTable,
-    writeConfig,
     start,
     sample,
     menu,

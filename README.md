@@ -21,33 +21,35 @@ Download `ProcessWatcher.spoon2.zip` from the
 hs.spoons.use("ProcessWatcher", { start: true });
 ```
 
-Settings live in `~/.config/ProcessWatcher/config.json`, which ProcessWatcher reads but never writes. The same
-keys can be passed to `configure()`, from `use()`'s `fn` option; those win over the file, and `allowlist` and `overrides`
-combine both. (`config` is not used here: it only assigns properties, and these have to be merged with the file's.)
+Settings are properties of the Spoon, set with `use()`'s `config` option. Each is shown with its default, except `allowlist` and `overrides`, which default to none:
 
 ```js
 hs.spoons.use("ProcessWatcher", {
-  fn: (processWatcher) =>
-    processWatcher.configure({
-      interval: 30, // seconds between samples
-      cpuThreshold: 90, // percent of one core; may exceed 100
-      memThreshold: 25, // percent of physical RAM
-      sustainSeconds: 600, // time over threshold before alerting
-      snoozeHours: 2, // how long "Ignore" suppresses alerts
-      terminateGraceSeconds: 20, // wait between SIGTERM and SIGKILL
-      wakeGraceSeconds: 60, // no new progress for this long after wake; 0 disables
-      topCount: 5, // processes listed per "Top" section
-      notify: true,
-      allowlist: ["Xcode", "ffmpeg"], // never flagged
-      overrides: [{ pattern: "Teams", cpuThreshold: 200, sustainSeconds: 600 }],
-    }),
+  config: {
+    interval: 30, // seconds between samples
+    cpuThreshold: 90, // percent of one core; may exceed 100
+    memThreshold: 25, // percent of physical RAM
+    sustainSeconds: 600, // time over threshold before alerting
+    snoozeHours: 2, // how long "Ignore" suppresses alerts
+    terminateGraceSeconds: 20, // wait between SIGTERM and SIGKILL
+    wakeGraceSeconds: 60, // no new progress for this long after wake; 0 disables
+    topCount: 5, // processes listed per "Top" section
+    notify: true,
+    allowlist: ["Xcode", "ffmpeg"], // never flagged
+    overrides: [{ pattern: "Teams", cpuThreshold: 200, sustainSeconds: 600 }],
+  },
   start: true,
 });
 ```
 
-`interval` must be less than `sustainSeconds`. An invalid config throws and leaves the current one in place.
+`interval` must be less than `sustainSeconds`. `start()` checks the settings and throws if one is invalid, leaving a
+running ProcessWatcher as it was. To apply a change, set the property and call `start()` again; that restarts
+sampling and forgets the progress toward a flag.
 
-After editing the file, run `hs.spoons.ProcessWatcher.reloadConfig()` or `processwatcher reload`.
+### Moving from the config file
+
+Earlier versions read `~/.config/ProcessWatcher/config.json`, and had `configure()`, `reloadConfig()`, `openConfig()`
+and `processwatcher reload`. All are gone: copy the file's keys into `config`, as above, and delete the file.
 
 ### Overrides
 
@@ -81,7 +83,6 @@ and name are checked, so a reused PID is left alone. Only your own processes can
 processwatcher status           # flagged, trending and top processes
 processwatcher kill <name|pid>  # terminate
 processwatcher config           # current settings
-processwatcher reload           # reread config.json
 ```
 
 ## Develop

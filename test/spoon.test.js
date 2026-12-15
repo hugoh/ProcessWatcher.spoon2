@@ -10,76 +10,57 @@ const flagged = (spoon, name = "Hog") =>
 const instant = { interval: 2, sustainSeconds: 3, cpuThreshold: 90 };
 const three = { interval: 1, sustainSeconds: 3, cpuThreshold: 90 };
 
-test("fills in defaults when there is no config file", (t) => {
+test("has defaults for every setting", (t) => {
   const { spoon } = setup(t);
-  spoon.loadConfig();
   assert.equal(
     spoon.configSummary(),
     "interval=30s cpuThreshold=90% memThreshold=25% sustainSeconds=600s snoozeHours=2 wakeGraceSeconds=60s allowlist=[] overrides=[]",
   );
-  assert.match(spoon.configPath, /\.config\/ProcessWatcher\/config\.json$/);
+  assert.equal(spoon.notify, true);
+  assert.equal(spoon.topCount, 5);
+  assert.equal(spoon.terminateGraceSeconds, 20);
 });
 
-test("reads the config file, keeping defaults for missing and null keys", (t) => {
-  const { spoon } = setup(t, {
-    disk: { cpuThreshold: 50, memThreshold: null, allowlist: ["Xcode"] },
-  });
-  spoon.loadConfig();
-  assert.match(
-    spoon.configSummary(),
-    /cpuThreshold=50% memThreshold=25%.*allowlist=\[Xcode\]/,
-  );
+test("has no config file: settings are properties", (t) => {
+  const { spoon } = setup(t);
+  for (const gone of [
+    "configPath",
+    "loadConfig",
+    "reloadConfig",
+    "openConfig",
+    "configure",
+  ])
+    assert.equal(gone in spoon, false, gone);
 });
 
-test("configure() wins over the file; other keys keep the file's value", async (t) => {
-  const { spoon, start, ctl } = setup(t, {
-    disk: { cpuThreshold: 70, memThreshold: 60, notify: true },
-    config: { cpuThreshold: 91, notify: false },
-  });
-  assert.match(spoon.configSummary(), /cpuThreshold=91% memThreshold=60%/);
-  spoon.configure({ ...instant, notify: false });
+test("settings are read when the spoon starts", async (t) => {
+  const { spoon, start, ctl } = setup(t);
+  Object.assign(spoon, { ...instant, notify: false });
   await start(hog());
   assert.ok(flagged(spoon));
   assert.equal(ctl.notifications.length, 0);
 });
 
-test("a malformed file is reported and defaults are used", (t) => {
-  const { spoon, logs, ctl } = setup(t, { disk: "{nope" });
-  spoon.loadConfig();
-  assert.match(spoon.configSummary(), /cpuThreshold=90%/);
-  assert.equal(logs.warn.length, 1);
-  assert.equal(ctl.files.get(spoon.configPath), "{nope");
-});
-
-test("reloadConfig() rereads the file and keeps configure() values", (t) => {
-  const { spoon, writeConfig, ctl } = setup(t, {
-    config: { cpuThreshold: 91 },
-  });
-  writeConfig({ memThreshold: 33 });
-  spoon.reloadConfig();
-  assert.match(spoon.configSummary(), /cpuThreshold=91% memThreshold=33%/);
-  assert.equal(ctl.menubarItems.length, 0);
-});
-
-test("reloadConfig() and configure() restart a running spoon", async (t) => {
-  const { spoon, writeConfig, start, ctl } = setup(t);
+test("start() again applies changed settings and restarts a running spoon", async (t) => {
+  const { spoon, start, ctl } = setup(t);
   await start();
-  writeConfig({ cpuThreshold: 42 });
-  spoon.reloadConfig();
+  Object.assign(spoon, { cpuThreshold: 42 });
+  assert.match(spoon.configSummary(), /cpuThreshold=90%/);
+  spoon.start();
   assert.match(spoon.configSummary(), /cpuThreshold=42%/);
-  spoon.configure({ memThreshold: 40 });
   assert.deepEqual(
     ctl.menubarItems.map((i) => i.destroyed),
-    [true, true, false],
+    [true, false],
   );
 });
 
-test("an invalid config is rejected and changes nothing", async (t) => {
-  const { spoon, writeConfig, start, ctl } = setup(t, {
+test("invalid settings make start() throw, and leave a running spoon as it is", async (t) => {
+  const { spoon, start, ctl } = setup(t, {
     config: { interval: 60, sustainSeconds: 600 },
   });
   await start();
   const before = spoon.configSummary();
+  const good = { interval: 60, sustainSeconds: 600, wakeGraceSeconds: 60 };
   for (const bad of [
     { interval: 600, sustainSeconds: 600 },
     { interval: 600, sustainSeconds: 60 },
@@ -88,12 +69,12 @@ test("an invalid config is rejected and changes nothing", async (t) => {
     { wakeGraceSeconds: -1 },
     { interval: "5" },
   ]) {
-    assert.throws(() => spoon.configure(bad), /invalid config/);
+    Object.assign(spoon, good, bad);
+    assert.throws(() => spoon.start(), /invalid settings/);
+    assert.equal(spoon.configSummary(), before);
+    assert.equal(ctl.menubarItems.length, 1);
+    assert.equal(ctl.menubarItems[0].destroyed, false);
   }
-  writeConfig({ wakeGraceSeconds: -1 });
-  assert.throws(() => spoon.reloadConfig(), /wakeGraceSeconds/);
-  assert.equal(spoon.configSummary(), before);
-  assert.equal(ctl.menubarItems.length, 1);
 });
 
 for (const [bad, field] of [
@@ -116,23 +97,19 @@ for (const [bad, field] of [
   [{ overrides: [{ cpuThreshold: "5" }] }, "overrides"],
   [{ overrides: [{ sustainSeconds: 0 }] }, "overrides"],
 ]) {
-  test(`rejects ${JSON.stringify(bad)}`, (t) => {
+  test(`start() rejects ${JSON.stringify(bad)}`, (t) => {
     const { spoon } = setup(t);
+    Object.assign(spoon, bad);
     assert.throws(
-      () => spoon.configure(bad),
-      new RegExp(`invalid config.*${field}`),
+      () => spoon.start(),
+      new RegExp(`invalid settings.*${field}`),
     );
   });
 }
 
-test("rejects the same mistakes in the config file", (t) => {
-  const { spoon } = setup(t, { disk: { snoozeHours: "2" } });
-  assert.throws(() => spoon.loadConfig(), /snoozeHours/);
-});
-
 test("accepts a topCount of 0 and overrides with only some fields", (t) => {
   const { spoon } = setup(t);
-  spoon.configure({
+  Object.assign(spoon, {
     topCount: 0,
     overrides: [{}, { pattern: "x" }, { memThreshold: 50 }],
   });
@@ -141,7 +118,7 @@ test("accepts a topCount of 0 and overrides with only some fields", (t) => {
 
 test("accepts wakeGraceSeconds of 0 and fractional values", (t) => {
   const { spoon } = setup(t);
-  spoon.configure({
+  Object.assign(spoon, {
     wakeGraceSeconds: 0,
     interval: 2,
     sustainSeconds: 2.5,
@@ -151,28 +128,18 @@ test("accepts wakeGraceSeconds of 0 and fractional values", (t) => {
   assert.match(spoon.configSummary(), /wakeGraceSeconds=0s/);
 });
 
-test("lists from configure() come before the file's", (t) => {
+test("an override's thresholds and an allowlist show in the summary", (t) => {
   const { spoon } = setup(t, {
-    disk: {
-      allowlist: ["Finder"],
-      overrides: [{ pattern: "Finder", cpuThreshold: 300 }],
-    },
     config: {
       allowlist: ["Xcode"],
       overrides: [{ pattern: "Teams", cpuThreshold: 200, memThreshold: 10 }],
     },
   });
-  assert.match(spoon.configSummary(), /allowlist=\[Xcode,Finder\]/);
+  assert.match(spoon.configSummary(), /allowlist=\[Xcode\]/);
   assert.match(
     spoon.configSummary(),
-    /overrides=\[Teams\(cpu=200%,mem=10%,sustain=-\);Finder\(cpu=300%,mem=-,sustain=-\)\]/,
+    /overrides=\[Teams\(cpu=200%,mem=10%,sustain=-\)\]/,
   );
-});
-
-test("openConfig() opens the file", (t) => {
-  const { spoon, ctl } = setup(t);
-  spoon.openConfig();
-  assert.match(ctl.openedURLs[0], /^file:\/\/.*config\.json$/);
 });
 
 test("aggregates CPU and memory over processes sharing a name", async (t) => {
@@ -331,11 +298,11 @@ test("an invalid pattern is reported once, however many samples and processes", 
   assert.equal(reports.length, 1);
 });
 
-test("an invalid pattern is reported when the config is loaded, before any sample", (t) => {
+test("an invalid pattern is reported when the spoon starts, before any sample", (t) => {
   const { spoon, logs } = setup(t, {
-    disk: { overrides: [{ pattern: "[" }] },
+    config: { overrides: [{ pattern: "[" }] },
   });
-  spoon.loadConfig();
+  spoon.start();
   assert.match(logs.warn.join("\n"), /Invalid override pattern "\["/);
 });
 
@@ -375,7 +342,8 @@ test("never flags a process on the allowlist, even once already flagged", async 
   const { spoon, start, sample, ctl } = setup(t, { config: instant });
   await start(hog());
   assert.ok(flagged(spoon));
-  spoon.configure({ allowlist: ["Hog"] });
+  Object.assign(spoon, { allowlist: ["Hog"] });
+  spoon.start();
   await ctl.flush();
   await sample([hog()]);
   assert.ok(!flagged(spoon));
@@ -510,7 +478,6 @@ test("kill() sends SIGTERM to every process of a name", async (t) => {
 
 test("kill() accepts a PID, and returns false for an unknown name", async (t) => {
   const { spoon, setTable, ctl, signals } = setup(t);
-  spoon.loadConfig();
   setTable([{ pid: 999, name: "Foo" }]);
   assert.equal(spoon.kill(999), true);
   assert.equal(spoon.kill("NoSuchProcess"), false);
