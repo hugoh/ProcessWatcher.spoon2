@@ -144,9 +144,6 @@ function showDialog(processName) {
   dialog.show();
 }
 
-// Workaround for https://github.com/Hammerspoon/Hammerspoon2/issues/515:
-// only show() delivers clicks in HS2 1.0.0-beta.4, and it has no buttons and
-// returns nothing to withdraw, so a click can arrive long after the fact.
 /**
  * @param {string} processName
  * @param {Metric} metric
@@ -155,14 +152,39 @@ function showDialog(processName) {
  */
 function sendNotification(processName, metric, value, sustainSeconds) {
   const label = metric === "cpu" ? "CPU" : "Memory";
-  hs.notify.show(
-    `${name}: high ${label} usage`,
-    `${processName} has used ${value.toFixed(0)}% ${label} for ${sustainSeconds.toFixed(0)}s+. Click to terminate or ignore.`,
-    (response) => {
-      if (timer && response.actionIdentifier === "DEFAULT")
-        showDialog(processName);
+  const notification = hs.notify.create({
+    title: `${name}: high ${label} usage`,
+    body: `${processName} has used ${value.toFixed(0)}% ${label} for ${sustainSeconds.toFixed(0)}s+.`,
+    actions: [
+      {
+        identifier: "IGNORE",
+        title: `Ignore for ${settings().snoozeHours.toFixed(0)}h`,
+      },
+      { identifier: "TERMINATE", title: "Terminate", destructive: true },
+    ],
+    callback: (response) => {
+      if (timer) answerNotification(processName, response.actionIdentifier);
     },
-  );
+  });
+  if (!notification) {
+    warn(`Cannot create the notification about ${processName}`);
+    return;
+  }
+  notification.send();
+}
+
+/**
+ * @param {string} processName
+ * @param {string} actionIdentifier
+ */
+function answerNotification(processName, actionIdentifier) {
+  if (!flags.has(processName)) {
+    hs.ui.alert(`${processName} is no longer flagged`).show();
+    return;
+  }
+  if (actionIdentifier === "IGNORE") ProcessWatcher.ignore(processName);
+  else if (actionIdentifier === "TERMINATE") ProcessWatcher.kill(processName);
+  else if (actionIdentifier === "DEFAULT") showDialog(processName);
 }
 
 /**

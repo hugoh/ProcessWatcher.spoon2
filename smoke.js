@@ -7,9 +7,18 @@ hs.timer.doAfter(3, () => {
   console.log(pw.configSummary());
   console.log(pw.status());
 });
-hs.notify.show("ProcessWatcher smoke test", "Click me", (response) =>
-  console.log(`notification click: ${response.actionIdentifier}`),
-);
+hs.notify
+  .create({
+    title: "ProcessWatcher smoke test",
+    body: "Click me, or a button",
+    actions: [
+      { identifier: "IGNORE", title: "Ignore" },
+      { identifier: "TERMINATE", title: "Terminate", destructive: true },
+    ],
+    callback: (response) =>
+      console.log(`notification action: ${response.actionIdentifier}`),
+  })
+  ?.send();
 hs.ui
   .dialog("ProcessWatcher smoke test")
   .informativeText("Press Terminate: nothing is terminated.")
@@ -19,5 +28,5 @@ hs.ui
 console.log(
   "Check: a thermometer in the menu bar with Top CPU/Memory in its menu; " +
     "a summary and status below in 3s, with no 'unparsable ps line' warnings; " +
-    "the notification and dialog log what you click. pw.stop() removes the item.",
+    "the notification (body and both buttons) and dialog log what you click. pw.stop() removes the item.",
 );
