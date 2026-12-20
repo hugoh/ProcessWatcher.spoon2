@@ -364,18 +364,61 @@ test("ignore() snoozes for snoozeHours", async (t) => {
   assert.ok(flagged(spoon));
 });
 
-test("notifies without buttons, and a click alone terminates nothing", async (t) => {
+test("notifies with Ignore and Terminate buttons, and a click alone terminates nothing", async (t) => {
   const { start, ctl, signals } = setup(t, { config: instant });
   await start(hog());
   const [note] = ctl.notifications;
   assert.equal(note.title, "ProcessWatcher: high CPU usage");
-  assert.match(note.body, /Click to terminate or ignore/);
+  assert.deepEqual(
+    note.options.actions.map(({ identifier, title }) => [identifier, title]),
+    [
+      ["IGNORE", "Ignore for 2h"],
+      ["TERMINATE", "Terminate"],
+    ],
+  );
   note.click();
   await ctl.flush();
   const [dialog] = ctl.dialogs;
   assert.equal(dialog.open, true);
   assert.deepEqual(dialog.buttons, ["Cancel", "Ignore for 2h", "Terminate"]);
   dialog.press("Cancel");
+  await ctl.flush();
+  assert.deepEqual(signals, []);
+});
+
+test("the notification's Terminate button kills the process", async (t) => {
+  const { start, ctl, signals } = setup(t, { config: instant });
+  await start(hog());
+  ctl.notifications[0].click("TERMINATE");
+  await ctl.flush();
+  assert.deepEqual(signals, ["TERM 1"]);
+  assert.equal(ctl.dialogs.length, 0);
+});
+
+test("the notification's Ignore button snoozes the process", async (t) => {
+  const { spoon, start, sample, ctl, signals } = setup(t, { config: instant });
+  await start(hog());
+  ctl.notifications[0].click("IGNORE");
+  await sample([hog()]);
+  assert.ok(!flagged(spoon));
+  assert.deepEqual(signals, []);
+});
+
+test("a button on a notification for a resolved process only says so", async (t) => {
+  const { start, sample, ctl, signals } = setup(t, { config: instant });
+  await start(hog());
+  await sample([calm()]);
+  ctl.notifications[0].click("TERMINATE");
+  await ctl.flush();
+  assert.deepEqual(signals, []);
+  assert.deepEqual(ctl.alerts, ["Hog is no longer flagged"]);
+});
+
+test("after stop(), notification buttons do nothing", async (t) => {
+  const { spoon, start, ctl, signals } = setup(t, { config: instant });
+  await start(hog());
+  spoon.stop();
+  ctl.notifications[0].click("TERMINATE");
   await ctl.flush();
   assert.deepEqual(signals, []);
 });

@@ -63,9 +63,10 @@ name as `status()` shows it in `allowlist` and `overrides`.
 
 ## Notifications and menu
 
-Clicking a notification opens a dialog with **Cancel**, **Ignore** and **Terminate**; the click alone does
-nothing to the process. Hammerspoon 2 can't withdraw these notifications, so clicking an old one may only report
-that the process is no longer flagged. Clicks on notifications from before a reload do nothing.
+A notification has **Ignore** and **Terminate** buttons. Clicking its body instead opens a dialog with **Cancel**,
+**Ignore** and **Terminate**; the click alone does nothing to the process. Hammerspoon 2 can't withdraw these
+notifications, so using an old one may only report that the process is no longer flagged. Clicks on notifications
+from before a reload do nothing.
 
 The 🌡️ menu bar item (🌡️! while something is flagged) lists flagged processes, each with **Terminate** and
 **Ignore**, processes building up towards a flag, and the top CPU and memory users.
