@@ -782,3 +782,17 @@ test("kill() refuses PID 0, which would signal Hammerspoon's process group", (t)
   for (const target of [0, "000"]) assert.equal(spoon.kill(target), false);
   assert.equal(ctl.tasks.length, 0);
 });
+
+test("a restart forgets flags and the progress toward them", async (t) => {
+  const { spoon, start, sample, ctl } = setup(t, { config: three });
+  await start(hog());
+  await sample([hog()], 2);
+  assert.ok(flagged(spoon));
+  await start(hog());
+  assert.ok(!flagged(spoon));
+  await sample([hog()]);
+  assert.ok(!flagged(spoon));
+  await sample([hog()]);
+  assert.ok(flagged(spoon));
+  assert.equal(ctl.notifications.length, 2);
+});
