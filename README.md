@@ -43,7 +43,7 @@ Settings are properties of the Spoon, set with `use()`'s `config` option. Each i
 hs.spoons.use("ProcessWatcher", {
   config: {
     interval: 30, // seconds between samples
-    cpuThreshold: 90, // percent of one core; may exceed 100
+    cpuThreshold: 90, // percent of one core, averaged between samples; may exceed 100
     memThreshold: 25, // percent of physical RAM
     sustainSeconds: 600, // time over threshold before alerting
     snoozeHours: 2, // how long "Ignore" suppresses alerts
