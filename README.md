@@ -11,15 +11,31 @@ CPU or memory use, notifies you, and shows status in the menu bar. The Hammerspo
 
 ## Install
 
-Download `ProcessWatcher.spoon2.zip` from the
-[latest release](https://github.com/hugoh/ProcessWatcher.spoon2/releases/latest), unzip it, and double-click
-`ProcessWatcher.spoon2`.
+Add this to your Hammerspoon 2 config:
+
+```js
+hs.spoons.use("ProcessWatcher", {
+  source:
+    "https://github.com/hugoh/ProcessWatcher.spoon2/releases/latest/download/ProcessWatcher.spoon2.zip",
+  start: true,
+});
+```
+
+The first time it runs, it downloads and installs the Spoon in the background, with a notification when it is ready.
+After that it loads the installed copy.
+
+- **Update**: run `hs.spoons.update("ProcessWatcher")` in the console, then reload your config.
+- **Pin a version**: use a [release](https://github.com/hugoh/ProcessWatcher.spoon2/releases)'s own zip URL as `source`, and
+  its SHA-256, shown on the release page, as `sha256`.
+- **Install by hand**: download `ProcessWatcher.spoon2.zip` from the
+  [latest release](https://github.com/hugoh/ProcessWatcher.spoon2/releases/latest), unzip it, and double-click
+  `ProcessWatcher.spoon2`. `source` is then not needed, but `hs.spoons.update()` can't update it.
+
+Use the release zip, not `source: "hugoh/ProcessWatcher.spoon2"`: the repository is not a ready-to-run Spoon.
 
 ## Configure
 
-```js
-hs.spoons.use("ProcessWatcher", { start: true });
-```
+The examples below leave out `source`: add their options to the `hs.spoons.use()` call above rather than calling it twice.
 
 Settings are properties of the Spoon, set with `use()`'s `config` option. Each is shown with its default, except `allowlist` and `overrides`, which default to none:
 
