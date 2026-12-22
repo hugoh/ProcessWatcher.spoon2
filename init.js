@@ -579,7 +579,7 @@ const ProcessWatcher = {
     return ProcessWatcher;
   },
 
-  /** Stops sampling and removes the menu bar item. */
+  /** Stops sampling, removes the menu bar item and forgets flags and progress toward them. */
   stop() {
     config = null;
     abandonSample();
@@ -591,6 +591,8 @@ const ProcessWatcher = {
     menubar?.destroy();
     menubar = null;
     for (const processName of [...dialogs.keys()]) closeDialog(processName);
+    for (const metric of METRICS) counters[metric].clear();
+    flags.clear();
     info("Stopped");
     return ProcessWatcher;
   },
