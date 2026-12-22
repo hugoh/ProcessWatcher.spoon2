@@ -173,7 +173,7 @@ test("joins output chunks and skips unparsable lines", async (t) => {
   const { spoon, ctl, logs, start } = setup(t);
   ctl.respondToTasks(() => ({
     stdout: [
-      "junk\n  111  50.0  2.0 Sat Nov  8 10:0",
+      "junk\n  111  50.0 0:01.00  2.0 Sat Nov  8 10:0",
       "0:00 2026     Finder\n",
     ],
   }));
@@ -190,6 +190,32 @@ test("flags only after the sustained number of samples, once", async (t) => {
   await sample([hog()], 3);
   assert.ok(flagged(spoon));
   assert.equal(ctl.notifications.length, 1);
+});
+
+test("does not flag a process whose brief bursts coincide with the samples", async (t) => {
+  const { spoon, start, sample, ctl } = setup(t, { config: three });
+  const bursty = { pid: 1, name: "launchd", cpu: 4, burst: 97 };
+  await start(bursty);
+  await sample([bursty], 5);
+  assert.ok(!flagged(spoon, "launchd"));
+  assert.match(spoon.status(), /launchd \(pid=1\) — 4%/);
+  assert.equal(ctl.notifications.length, 0);
+});
+
+test("flags a busy process that ps catches at idle instants", async (t) => {
+  const { spoon, start, sample } = setup(t, { config: three });
+  const busy = hog({ burst: 0 });
+  await start(busy);
+  await sample([busy], 3);
+  assert.ok(flagged(spoon));
+});
+
+test("a reused PID does not inherit the CPU time of the process before it", async (t) => {
+  const { spoon, start, sample } = setup(t, { config: three });
+  await start(hog());
+  await sample([hog()]);
+  await sample([hog({ start: "Sat Nov 28 11:11:11 2026", cpu: 0, burst: 7 })]);
+  assert.match(spoon.status(), /Hog \(pid=1\) — 7%/);
 });
 
 test("a dip costs one tick instead of resetting", async (t) => {
@@ -672,7 +698,7 @@ test("ignores the result of an abandoned or stopped ps", async (t) => {
   spoon.stop();
   assert.equal(ctl.tasks[0].terminated, true);
   ctl.tasks[0].finish({
-    stdout: "  1  1.0  1.0 Sat Nov 28 10:00:00 2026     Finder\n",
+    stdout: "  1  1.0 0:01.00  1.0 Sat Nov 28 10:00:00 2026     Finder\n",
   });
   assert.equal(spoon.status(), "No flagged processes.");
 });

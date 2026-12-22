@@ -34,6 +34,8 @@ const flags = new Map();
 const snoozes = new Map();
 /** @type {Map<string, Usage>} */
 let lastSample = new Map();
+/** @type {{cpuTimes: Map<string, number>, at: number} | null} */
+let previous = null;
 /** @type {Map<string, HSUIDialog>} */
 const dialogs = new Map();
 
@@ -256,6 +258,7 @@ function sample() {
     abandonSample();
   }
   const mine = generation;
+  const startedAt = now();
   let output = "";
   const task = hs.task.create(
     "/bin/ps",
@@ -267,9 +270,16 @@ function sample() {
         warn("ps returned no output");
         return;
       }
-      lastSample = ps.parse(output, (line) =>
-        warn(`Skipping unparsable ps line: ${line}`),
+      const { usage, cpuTimes } = ps.parse(
+        output,
+        (line) => warn(`Skipping unparsable ps line: ${line}`),
+        previous && {
+          cpuTimes: previous.cpuTimes,
+          elapsed: startedAt - previous.at,
+        },
       );
+      lastSample = usage;
+      previous = { cpuTimes, at: startedAt };
       evaluate(lastSample);
       updateMenu();
     },
@@ -278,7 +288,7 @@ function sample() {
       if (stream === "stdout") output += data;
     },
   );
-  sampling = { task, startedAt: now() };
+  sampling = { task, startedAt };
   task.start();
 }
 
@@ -489,7 +499,7 @@ const ProcessWatcher = {
   interval: 30,
 
   /**
-   * Percent of one core a process must stay over, summed by name, to be flagged.
+   * Percent of one core a process must average between samples, summed by name, to be flagged.
    * It may exceed 100.
    * @type {number}
    */
@@ -583,6 +593,7 @@ const ProcessWatcher = {
   stop() {
     config = null;
     abandonSample();
+    previous = null;
     if (!timer) return ProcessWatcher;
     timer.stop();
     timer = null;

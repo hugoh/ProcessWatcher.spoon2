@@ -5,7 +5,8 @@ const START = "Sat Nov 28 10:00:00 2026";
 
 /**
  * A spoon on a mock hs whose tasks are answered from a fake process table.
- * `table` rows are { pid, name, cpu, mem, start }.
+ * `table` rows are { pid, name, cpu, mem, start, burst }: `cpu` is the average
+ * use since the last sample, `burst` what ps reports at the instant it runs.
  */
 function setup(t, { config } = {}) {
   const logs = { info: [], warn: [], error: [] };
@@ -18,8 +19,28 @@ function setup(t, { config } = {}) {
   const table = [];
   const signals = [];
 
-  const row = ({ pid, cpu = 0, mem = 0, start = START, name }) =>
-    `${String(pid).padStart(5)}  ${cpu.toFixed(1)}  ${mem.toFixed(1)} ${start}     ${name}\n`;
+  const cpuTimes = new Map();
+  let sampledAt = hs.timer.secondsSinceEpoch();
+
+  const psTime = (seconds) =>
+    `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(2).padStart(5, "0")}`;
+
+  function row(
+    { pid, cpu = 0, mem = 0, start = START, burst = cpu, name },
+    elapsed,
+  ) {
+    const key = `${pid} ${start}`;
+    const time = (cpuTimes.get(key) ?? 0) + (cpu / 100) * elapsed;
+    cpuTimes.set(key, time);
+    return `${String(pid).padStart(5)}  ${burst.toFixed(1)} ${psTime(time)}  ${mem.toFixed(1)} ${start}     ${name}\n`;
+  }
+
+  function listProcesses() {
+    const at = hs.timer.secondsSinceEpoch();
+    const elapsed = at - sampledAt;
+    sampledAt = at;
+    return table.map((process) => row(process, elapsed));
+  }
 
   // Mirrors the check-then-signal shell script; test/signal.test.js runs the real one.
   function signal([, , , name, pid, start, comm]) {
@@ -39,7 +60,7 @@ function setup(t, { config } = {}) {
   }
 
   const answer = (task) => {
-    if (task.launchPath === "/bin/ps") return { stdout: table.map(row) };
+    if (task.launchPath === "/bin/ps") return { stdout: listProcesses() };
     return signal(task.args);
   };
   ctl.respondToTasks(answer);
