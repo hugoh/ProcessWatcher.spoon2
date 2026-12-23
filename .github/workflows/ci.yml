@@ -22,13 +22,20 @@ jobs:
       packages: read
       statuses: write
 
+  site:
+    uses: hugoh/gh-workflows/.github/workflows/pages-build.yml@e9fceed9af755dd11c63ff79048dd590118c9374 # v1.53.0
+    permissions:
+      contents: read
+    with:
+      path: docs
+
   # The single required status check, and the only thing `release` waits for.
   # Every job that must pass before merging or releasing goes in `needs`;
   # jobs that only run after it are downstream and must not be listed here.
   # hk's `ci` profile already runs the repo's tests.
   ci-gate:
     if: always()
-    needs: [hk]
+    needs: [hk, site]
     timeout-minutes: 2
     runs-on: ubuntu-latest
     permissions: {}
@@ -48,3 +55,11 @@ jobs:
     with:
       package-command: mise run package
       package-artifacts: "*.spoon2.zip"
+
+  pages:
+    needs: ci-gate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: hugoh/gh-workflows/.github/workflows/pages-deploy.yml@e9fceed9af755dd11c63ff79048dd590118c9374 # v1.53.0
+    permissions:
+      pages: write
+      id-token: write
