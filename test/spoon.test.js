@@ -75,6 +75,7 @@ test("invalid settings make start() throw, and leave a running spoon as it is", 
     assert.equal(ctl.menubarItems.length, 1);
     assert.equal(ctl.menubarItems[0].destroyed, false);
   }
+  assert.equal(ctl.menubarItems[0].autosaveName, "ProcessWatcher");
 });
 
 for (const [bad, field] of [

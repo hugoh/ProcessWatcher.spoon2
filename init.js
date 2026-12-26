@@ -569,7 +569,7 @@ const ProcessWatcher = {
     const { interval, notify } = config;
     icon = HSImage.fromSymbol("thermometer.medium");
     if (icon) icon.template = true;
-    menubar = hs.menubar.create();
+    menubar = hs.menubar.create(false, name);
     updateMenu();
     hs.power.on("systemWillSleep", onSleep);
     hs.power.on("systemDidWake", onWake);
